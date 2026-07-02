@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karten — German Vocabulary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,700;1,400;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f5f3; --surface: #ffffff; --border: #e0e0db; --border-strong: #c8c8c2;
+    --text: #0d0d0d; --text-muted: #888880; --text-faint: #bbbbb5;
+    --green: #2d5a3d; --green-bg: #eaf2ec; --amber: #7a4f10; --amber-bg: #faf2e4;
+    --red: #7a2020; --red-bg: #f9eaea;
+    --radius: 2px;
+    --serif-display: 'Playfair Display', Georgia, serif;
+    --serif-body: 'EB Garamond', Georgia, serif;
+    --sans: 'Inter', system-ui, sans-serif;
+    --transition: 0.18s ease;
+  }
+  html { font-size: 16px; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+  /* ── Deck picker overlay ── */
+  .deck-picker { display: none; position: fixed; inset: 0; background: var(--surface); z-index: 200; overflow-y: auto; padding: 3rem 2rem 4rem; flex-direction: column; align-items: center; }
+  .deck-picker.open { display: flex; }
+  .deck-picker-inner { width: 100%; max-width: 520px; }
+  .deck-picker-logo { font-family: var(--serif-display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); margin-bottom: 0.3rem; }
+  .deck-picker-sub { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 2.5rem; }
+  .deck-picker-title { font-family: var(--serif-display); font-size: 28px; font-weight: 400; font-style: italic; letter-spacing: -0.02em; color: var(--text); margin-bottom: 0.4rem; line-height: 1.2; }
+  .deck-picker-hint { font-size: 13px; color: var(--text-muted); margin-bottom: 2rem; line-height: 1.6; }
+  .deck-list { display: flex; flex-direction: column; gap: 0; margin-bottom: 2rem; }
+  .deck-list-item { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.1rem; border: 1px solid var(--border); border-bottom: none; cursor: pointer; background: var(--surface); transition: background var(--transition); gap: 1rem; }
+  .deck-list-item:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+  .deck-list-item:last-child { border-bottom: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); }
+  .deck-list-item:only-child { border-radius: var(--radius); border-bottom: 1px solid var(--border); }
+  .deck-list-item:hover { background: var(--bg); }
+  .deck-list-item.selected { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .deck-list-item.selected .deck-item-name { color: var(--surface); }
+  .deck-list-item.selected .deck-item-count { color: rgba(255,255,255,0.55); }
+  .deck-item-name { font-family: var(--serif-display); font-size: 18px; font-style: italic; font-weight: 400; color: var(--text); letter-spacing: -0.01em; }
+  .deck-item-count { font-size: 11px; color: var(--text-faint); letter-spacing: 0.06em; white-space: nowrap; }
+  .deck-item-del { background: none; border: none; font-size: 16px; color: var(--text-faint); cursor: pointer; padding: 2px 6px; line-height: 1; transition: color var(--transition); flex-shrink: 0; }
+  .deck-list-item:hover .deck-item-del { color: var(--red); }
+  .deck-list-item.selected .deck-item-del { color: rgba(255,255,255,0.4); }
+  .deck-list-item.selected:hover .deck-item-del { color: #ffaaaa; }
+  .deck-create-row { display: flex; gap: 0.6rem; align-items: stretch; }
+  .deck-name-input { flex: 1; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0.65rem 0.9rem; font-family: var(--serif-display); font-size: 16px; font-style: italic; color: var(--text); outline: none; transition: border-color var(--transition); }
+  .deck-name-input:focus { border-color: var(--text); }
+  .deck-name-input::placeholder { color: var(--text-faint); }
+  .deck-picker-actions { margin-top: 2rem; display: flex; gap: 0.75rem; }
+
+  /* ── App shell ── */
+  .app { display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar { width: 220px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 2rem 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .sidebar-logo { padding: 0 1.5rem 1.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1.25rem; }
+  .sidebar-logo .wordmark { font-family: var(--serif-display); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+  .sidebar-logo .tagline { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-top: 2px; font-family: var(--sans); font-weight: 400; }
+  .sidebar-deck-chip { margin: 0 1.5rem 1.25rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.55rem 0.75rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; cursor: pointer; transition: border-color var(--transition); }
+  .sidebar-deck-chip:hover { border-color: var(--border-strong); }
+  .sidebar-deck-chip .chip-label { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint); display: block; margin-bottom: 2px; }
+  .sidebar-deck-chip .chip-name { font-family: var(--serif-display); font-size: 14px; font-style: italic; color: var(--text); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sidebar-deck-chip .chip-arrow { font-size: 11px; color: var(--text-faint); flex-shrink: 0; }
+  .nav-section-label { font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-faint); padding: 0 1.5rem; margin-bottom: 0.5rem; font-family: var(--sans); font-weight: 500; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 0.55rem 1.5rem; font-size: 13px; color: var(--text-muted); cursor: pointer; border: none; background: none; width: 100%; text-align: left; transition: color var(--transition), background var(--transition); font-family: var(--sans); font-weight: 400; letter-spacing: 0.01em; border-left: 2px solid transparent; }
+  .nav-item:hover { color: var(--text); background: var(--bg); }
+  .nav-item.active { color: var(--text); border-left-color: var(--text); background: var(--bg); font-weight: 500; }
+  .nav-icon { font-size: 15px; width: 18px; flex-shrink: 0; }
+  .sidebar-stats { margin-top: auto; padding: 1.5rem; border-top: 1px solid var(--border); }
+  .sidebar-stats .stat-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); font-weight: 500; }
+  .sidebar-stats .stat-val { font-family: var(--serif-display); font-size: 28px; font-weight: 400; color: var(--text); line-height: 1.1; margin-top: 2px; }
+  .sidebar-stats .stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Main */
+  .main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .page { display: none; padding: 3rem 3.5rem; max-width: 860px; }
+  .page.active { display: block; }
+  .page-eyebrow { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 0.5rem; font-weight: 500; }
+  .page-title { font-family: var(--serif-display); font-size: 32px; font-weight: 400; letter-spacing: -0.02em; color: var(--text); margin-bottom: 2.5rem; line-height: 1.2; }
+
+  /* Dashboard */
+  .dash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); margin-bottom: 3rem; }
+  .dash-stat { background: var(--surface); padding: 1.5rem; }
+  .dash-stat-label { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); font-weight: 500; margin-bottom: 0.5rem; }
+  .dash-stat-val { font-family: var(--serif-display); font-size: 42px; font-weight: 400; color: var(--text); line-height: 1; letter-spacing: -0.02em; }
+  .dash-stat-note { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+  .section-heading { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-muted); font-weight: 500; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; margin-bottom: 1.25rem; }
+
+  /* Deck cards on dashboard */
+  .decks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); margin-bottom: 3rem; }
+  .deck-card { background: var(--surface); padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+  .deck-card-name { font-family: var(--serif-display); font-size: 17px; font-style: italic; font-weight: 400; color: var(--text); letter-spacing: -0.01em; }
+  .deck-card-meta { font-size: 11px; color: var(--text-muted); }
+  .deck-card-actions { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
+
+  .btn { display: inline-flex; align-items: center; gap: 7px; padding: 0.6rem 1.25rem; font-size: 12px; font-family: var(--sans); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: var(--radius); transition: background var(--transition), border-color var(--transition); }
+  .btn:hover { background: var(--bg); border-color: var(--text); }
+  .btn-primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .btn-primary:hover { background: #333; border-color: #333; }
+  .btn-sm { padding: 0.4rem 0.9rem; font-size: 11px; }
+  .btn-xs { padding: 0.3rem 0.7rem; font-size: 10px; }
+
+  .due-list { display: flex; flex-direction: column; gap: 0; }
+  .due-item { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 0; border-bottom: 1px solid var(--border); gap: 1rem; }
+  .due-item:first-child { border-top: 1px solid var(--border); }
+  .due-word { font-family: var(--serif-display); font-size: 17px; font-weight: 400; color: var(--text); letter-spacing: -0.01em; }
+  .due-translation { font-family: var(--serif-body); font-size: 14px; color: var(--text-muted); font-style: italic; }
+  .due-deck { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); border: 1px solid var(--border); padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+  .empty-state { text-align: center; padding: 3rem 2rem; border: 1px dashed var(--border-strong); }
+  .empty-state-title { font-family: var(--serif-display); font-size: 20px; font-weight: 400; color: var(--text-muted); margin-bottom: 0.5rem; font-style: italic; }
+  .empty-state-body { font-size: 13px; color: var(--text-faint); }
+
+  /* Review */
+  .review-progress-bar-wrap { background: var(--border); height: 2px; margin-bottom: 2.5rem; border-radius: 1px; overflow: hidden; }
+  .review-progress-bar { height: 100%; background: var(--text); transition: width 0.4s ease; }
+
+  /* Flashcard – fix for answer-bleed bug: back face content invisible until flipped */
+  .flashcard-wrap { perspective: 1200px; width: 100%; max-width: 560px; margin: 0 auto 2.5rem; }
+  .flashcard { width: 100%; aspect-ratio: 1.75 / 1; position: relative; transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.45, 0, 0.15, 1); cursor: pointer; }
+  .flashcard.flipped { transform: rotateY(180deg); }
+  .card-face { position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--border-strong); backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; border-radius: var(--radius); }
+  .card-face-back { transform: rotateY(180deg); }
+  /* Content on back face is invisible until card is flipped — prevents bleed-through */
+  .card-face-back * { opacity: 0; transition: opacity 0.01s; }
+  .flashcard.flipped .card-face-back * { opacity: 1; transition: opacity 0.15s ease 0.3s; }
+
+  .card-language-label { position: absolute; top: 1rem; left: 1.25rem; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-faint); font-weight: 500; }
+  .card-deck-label { position: absolute; top: 1rem; right: 1.25rem; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint); border: 1px solid var(--border); padding: 2px 8px; border-radius: 20px; }
+  .card-word { font-family: var(--serif-display); font-size: 44px; font-weight: 400; color: var(--text); letter-spacing: -0.025em; text-align: center; line-height: 1.1; }
+  .card-word-de { font-style: italic; }
+  .card-hint { font-size: 11px; color: var(--text-faint); margin-top: 1rem; letter-spacing: 0.06em; }
+  .card-translation { font-family: var(--serif-display); font-size: 36px; font-weight: 400; color: var(--text); letter-spacing: -0.02em; text-align: center; line-height: 1.15; }
+  .card-example { font-family: var(--serif-body); font-size: 14px; font-style: italic; color: var(--text-muted); margin-top: 0.75rem; text-align: center; line-height: 1.5; max-width: 85%; }
+
+  .rating-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 2rem; }
+  .rating-btn { flex: 1; max-width: 160px; padding: 0.75rem 0.5rem; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-family: var(--sans); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; color: var(--text-muted); border-radius: var(--radius); transition: all var(--transition); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .rating-btn .rating-emoji { font-size: 18px; }
+  .rating-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .rating-btn.got-it { border-color: var(--green); color: var(--green); background: var(--green-bg); }
+  .rating-btn.almost { border-color: var(--amber); color: var(--amber); background: var(--amber-bg); }
+  .rating-btn.missed { border-color: var(--red); color: var(--red); background: var(--red-bg); }
+  .review-counter { text-align: center; font-size: 11px; color: var(--text-faint); letter-spacing: 0.08em; }
+  .review-done { text-align: center; padding: 3rem 2rem; max-width: 420px; margin: 0 auto; }
+  .review-done-title { font-family: var(--serif-display); font-size: 38px; font-weight: 400; font-style: italic; color: var(--text); margin-bottom: 1rem; letter-spacing: -0.02em; }
+  .review-done-body { font-size: 13px; color: var(--text-muted); line-height: 1.7; margin-bottom: 2rem; }
+  .review-results-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); margin-bottom: 2rem; }
+  .review-result-cell { background: var(--surface); padding: 1rem 0.5rem; text-align: center; }
+  .review-result-val { font-family: var(--serif-display); font-size: 28px; font-weight: 400; color: var(--text); }
+  .review-result-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-top: 4px; }
+  .audio-btn { background: none; border: none; cursor: pointer; color: var(--text-faint); font-size: 14px; padding: 2px 4px; transition: color var(--transition); vertical-align: middle; }
+  .audio-btn:hover { color: var(--text); }
+
+  /* Add Card */
+  .form-row { margin-bottom: 1.75rem; }
+  .form-label { display: block; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-muted); font-weight: 500; margin-bottom: 0.5rem; }
+  .form-input { width: 100%; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0.7rem 0.9rem; font-family: var(--serif-display); font-size: 18px; font-style: italic; color: var(--text); outline: none; transition: border-color var(--transition); }
+  .form-input:focus { border-color: var(--text); }
+  .form-input::placeholder { color: var(--text-faint); font-style: italic; }
+  .form-input.regular { font-family: var(--sans); font-size: 14px; font-style: normal; }
+  .form-input.textarea { resize: vertical; min-height: 80px; font-size: 14px; font-style: normal; font-family: var(--serif-body); }
+  .form-row-split { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+  .form-hint { font-size: 11px; color: var(--text-faint); margin-top: 5px; }
+  .form-actions { display: flex; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+  .form-success { display: none; align-items: center; gap: 8px; background: var(--green-bg); border: 1px solid var(--green); color: var(--green); padding: 0.6rem 1rem; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; border-radius: var(--radius); margin-bottom: 1.5rem; }
+  .form-success.visible { display: flex; }
+
+  /* Active deck banner on Add page */
+  .active-deck-banner { display: flex; align-items: center; justify-content: space-between; background: var(--text); color: var(--surface); padding: 0.7rem 1rem; border-radius: var(--radius); margin-bottom: 2rem; gap: 1rem; }
+  .adb-label { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.5); margin-bottom: 2px; }
+  .adb-name { font-family: var(--serif-display); font-size: 15px; font-style: italic; }
+  .adb-switch { background: none; border: 1px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.8); padding: 3px 10px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; font-family: var(--sans); font-weight: 500; border-radius: var(--radius); transition: border-color var(--transition); white-space: nowrap; flex-shrink: 0; }
+  .adb-switch:hover { border-color: rgba(255,255,255,0.7); color: #fff; }
+
+  /* Translation suggestion */
+  .translation-suggestion { display: none; margin-top: 6px; }
+  .translation-suggestion.visible { display: block; }
+  .suggestion-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--text-muted); cursor: pointer; transition: all var(--transition); font-family: var(--sans); max-width: 100%; }
+  .suggestion-chip:hover { border-color: var(--text); color: var(--text); background: var(--surface); }
+  .suggestion-chip .sug-text { font-family: var(--serif-body); font-style: italic; font-size: 13px; color: var(--text); }
+  .suggestion-chip .sug-label { font-size: 10px; letter-spacing: 0.06em; color: var(--text-faint); }
+  .suggestion-loading { font-size: 11px; color: var(--text-faint); font-style: italic; padding: 4px 0; }
+
+  /* Library */
+  .library-toolbar { display: flex; gap: 0.75rem; margin-bottom: 2rem; flex-wrap: wrap; align-items: center; }
+  .search-input { flex: 1; min-width: 200px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0.55rem 0.9rem; font-family: var(--sans); font-size: 13px; color: var(--text); outline: none; transition: border-color var(--transition); }
+  .search-input:focus { border-color: var(--text); }
+  .search-input::placeholder { color: var(--text-faint); }
+  .filter-select { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0.55rem 0.75rem; font-family: var(--sans); font-size: 12px; color: var(--text); outline: none; cursor: pointer; }
+  .card-table { width: 100%; border-collapse: collapse; }
+  .card-table th { font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-faint); font-weight: 500; text-align: left; padding: 0 0 0.75rem 0; border-bottom: 1px solid var(--border-strong); }
+  .card-table td { padding: 0.85rem 0; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .card-table tr:last-child td { border-bottom: none; }
+  .card-table tr:hover td { background: var(--bg); }
+  .tbl-german { font-family: var(--serif-display); font-size: 16px; font-style: italic; color: var(--text); font-weight: 400; }
+  .tbl-english { font-family: var(--serif-body); font-size: 14px; color: var(--text-muted); font-style: italic; }
+  .mastery-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: middle; }
+  .m-new { background: var(--text-faint); } .m-learning { background: var(--amber); } .m-mastered { background: var(--green); }
+  .mastery-label { font-size: 11px; color: var(--text-muted); }
+  .tbl-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+  .tbl-btn { background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 3px 10px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); cursor: pointer; font-family: var(--sans); font-weight: 500; transition: all var(--transition); }
+  .tbl-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .tbl-btn.delete:hover { border-color: var(--red); color: var(--red); background: var(--red-bg); }
+
+  /* Edit modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(13,13,13,0.55); z-index: 100; align-items: center; justify-content: center; padding: 2rem; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 2rem 2.25rem; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; }
+  .modal-title { font-family: var(--serif-display); font-size: 22px; font-weight: 400; font-style: italic; margin-bottom: 1.75rem; letter-spacing: -0.02em; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .sidebar { display: none; }
+    .page { padding: 2rem 1.5rem; }
+    .dash-grid { grid-template-columns: 1fr 1fr; }
+    .card-word { font-size: 32px; }
+    .form-row-split { grid-template-columns: 1fr; }
+    .decks-grid { grid-template-columns: 1fr; }
+  }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+
+  /* Mobile bottom nav */
+  .mobile-nav { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 0.5rem 0; z-index: 10; }
+  .mobile-nav-inner { display: flex; justify-content: space-around; }
+  .mobile-nav-btn { background: none; border: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 12px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); font-family: var(--sans); font-weight: 500; }
+  .mobile-nav-btn.active { color: var(--text); }
+  .mobile-nav-btn span { font-size: 18px; }
+
+  .fab { display: none; position: fixed; bottom: 5rem; right: 1.25rem; width: 48px; height: 48px; background: var(--text); color: var(--surface); border: none; border-radius: 0; font-size: 26px; font-weight: 300; line-height: 1; cursor: pointer; align-items: center; justify-content: center; z-index: 20; box-shadow: 0 2px 12px rgba(0,0,0,0.18); font-family: var(--sans); transition: background var(--transition), transform var(--transition); }
+  .fab:active { transform: scale(0.94); background: #333; }
+
+  @media (max-width: 700px) {
+    .mobile-nav { display: block; }
+    .page { padding-bottom: 5rem; }
+    .fab { display: flex; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Deck picker overlay -->
+<div class="deck-picker" id="deck-picker">
+  <div class="deck-picker-inner">
+    <div class="deck-picker-logo">Karten</div>
+    <div class="deck-picker-sub">German vocabulary</div>
+    <div class="deck-picker-title" id="deck-picker-title">Choose a deck.</div>
+    <div class="deck-picker-hint" id="deck-picker-hint">Select an existing deck or create a new one. All cards you add will go into the active deck.</div>
+    <div class="deck-list" id="deck-list"></div>
+    <div class="deck-create-row">
+      <input class="deck-name-input" id="deck-name-input" type="text" placeholder="New deck name…" autocomplete="off"
+        onkeydown="if(event.key==='Enter') createDeck()">
+      <button class="btn btn-primary" onclick="createDeck()">Create</button>
+    </div>
+    <div class="deck-picker-actions" id="deck-picker-actions">
+      <button class="btn btn-primary" id="deck-picker-confirm" onclick="confirmDeckSelection()">Confirm selection</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="wordmark">Karten</div>
+      <div class="tagline">German vocabulary</div>
+    </div>
+
+    <div class="sidebar-deck-chip" onclick="openDeckPicker(false)" title="Switch deck">
+      <div>
+        <span class="chip-label">Active deck</span>
+        <span class="chip-name" id="sidebar-deck-name">—</span>
+      </div>
+      <span class="chip-arrow">⇅</span>
+    </div>
+
+    <div style="margin-bottom: 0.4rem;">
+      <div class="nav-section-label">Study</div>
+      <button class="nav-item active" onclick="showPage('dashboard')"><span class="nav-icon">◈</span> Dashboard</button>
+      <button class="nav-item" onclick="showPage('review')"><span class="nav-icon">⟳</span> Review</button>
+    </div>
+    <div style="margin-top: 1rem;">
+      <div class="nav-section-label">Cards</div>
+      <button class="nav-item" onclick="showPage('add')"><span class="nav-icon">+</span> Add card</button>
+      <button class="nav-item" onclick="showPage('library')"><span class="nav-icon">≡</span> Library</button>
+    </div>
+    <div class="sidebar-stats" id="sidebar-stats"></div>
+  </aside>
+
+  <main class="main">
+
+    <!-- Dashboard -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-eyebrow">Study overview</div>
+      <div class="page-title" id="dash-greeting">Good morning.</div>
+
+      <div class="section-heading">Your decks</div>
+      <div class="decks-grid" id="decks-grid"></div>
+
+      <div class="section-heading" style="display:flex;align-items:center;justify-content:space-between;">
+        <span>Due today — <span id="dash-deck-name" style="font-style:italic;font-family:var(--serif-display);font-weight:400;text-transform:none;letter-spacing:0;">all decks</span></span>
+        <button class="btn btn-primary btn-sm" onclick="showPage('review')">Begin review →</button>
+      </div>
+      <div id="dash-due-list" class="due-list"></div>
+    </div>
+
+    <!-- Review -->
+    <div class="page" id="page-review">
+      <div id="review-active">
+        <div class="page-eyebrow" id="review-eyebrow">Flashcard review</div>
+        <div class="review-progress-bar-wrap">
+          <div class="review-progress-bar" id="review-progress-bar"></div>
+        </div>
+        <div class="flashcard-wrap">
+          <div class="flashcard" id="flashcard" onclick="flipCard()">
+            <div class="card-face card-face-front">
+              <div class="card-language-label">Deutsch</div>
+              <div class="card-deck-label" id="card-deck-label-front">—</div>
+              <div class="card-word card-word-de" id="card-word-de">—</div>
+              <div class="card-hint" id="card-hint">tap to reveal</div>
+              <div style="position:absolute;bottom:1rem;right:1.25rem;">
+                <button class="audio-btn" onclick="event.stopPropagation();speakWord()" title="Pronounce">🔊</button>
+              </div>
+            </div>
+            <div class="card-face card-face-back">
+              <div class="card-language-label">English</div>
+              <div class="card-deck-label" id="card-deck-label-back">—</div>
+              <div class="card-translation" id="card-translation">—</div>
+              <div class="card-example" id="card-example"></div>
+            </div>
+          </div>
+        </div>
+        <div class="rating-row" id="rating-row" style="display:none;">
+          <button class="rating-btn" onclick="rateCard('missed')"><span class="rating-emoji">✕</span><span>Missed</span></button>
+          <button class="rating-btn" onclick="rateCard('almost')"><span class="rating-emoji">◌</span><span>Almost</span></button>
+          <button class="rating-btn" onclick="rateCard('got-it')"><span class="rating-emoji">✓</span><span>Got it</span></button>
+        </div>
+        <div class="review-counter" id="review-counter"></div>
+      </div>
+      <div id="review-done" style="display:none;">
+        <div class="review-done">
+          <div class="review-done-title">Session complete.</div>
+          <div class="review-done-body" id="review-done-body"></div>
+          <div class="review-results-grid" id="review-results-grid"></div>
+          <button class="btn btn-primary" onclick="showPage('dashboard')">Return to dashboard</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Card -->
+    <div class="page" id="page-add">
+      <div class="page-eyebrow">Add to your collection</div>
+      <div class="page-title" id="add-form-title">New card</div>
+
+      <div class="active-deck-banner">
+        <div>
+          <div class="adb-label">Adding to deck</div>
+          <div class="adb-name" id="add-deck-name">—</div>
+        </div>
+        <button class="adb-switch" onclick="openDeckPicker(false)">Switch deck</button>
+      </div>
+
+      <div class="form-success" id="form-success">✓ Card saved to library</div>
+
+      <div class="form-row-split">
+        <div class="form-row">
+          <label class="form-label" for="input-german">German word</label>
+          <input class="form-input" id="input-german" type="text" placeholder="der Hund" autocomplete="off">
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="input-english">English translation</label>
+          <input class="form-input regular" id="input-english" type="text" placeholder="the dog" autocomplete="off"
+            onfocus="handleEnglishFocus()">
+          <div class="translation-suggestion" id="translation-suggestion">
+            <div class="suggestion-loading" id="suggestion-loading" style="display:none;">Suggesting…</div>
+            <button class="suggestion-chip" id="suggestion-chip" style="display:none;" onclick="acceptSuggestion()">
+              <span class="sug-label">Suggestion:</span>
+              <span class="sug-text" id="suggestion-text"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label" for="input-example">Example sentence <span style="font-size:9px;letter-spacing:0;text-transform:none;font-weight:400;color:var(--text-faint);">optional</span></label>
+        <textarea class="form-input textarea" id="input-example" placeholder="Mein Hund heißt Max."></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="saveCard()">Save card</button>
+        <button class="btn" onclick="clearForm()">Clear</button>
+      </div>
+      <input type="hidden" id="edit-card-id" value="">
+    </div>
+
+    <!-- Library -->
+    <div class="page" id="page-library">
+      <div class="page-eyebrow">Your collection</div>
+      <div class="page-title" id="library-title">Card library</div>
+
+      <div class="library-toolbar">
+        <input class="search-input" type="search" id="search-input" placeholder="Search words…" oninput="renderLibrary()">
+        <select class="filter-select" id="mastery-filter" onchange="renderLibrary()">
+          <option value="">All levels</option>
+          <option value="new">New</option>
+          <option value="learning">Learning</option>
+          <option value="mastered">Mastered</option>
+        </select>
+        <button class="btn btn-sm" onclick="showPage('add')">+ Add card</button>
+      </div>
+      <div id="library-table-wrap"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="edit-modal" onclick="closeEditModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">Edit card</div>
+    <div class="form-row-split">
+      <div class="form-row">
+        <label class="form-label" for="edit-german">German word</label>
+        <input class="form-input" id="edit-german" type="text" autocomplete="off">
+      </div>
+      <div class="form-row">
+        <label class="form-label" for="edit-english">English translation</label>
+        <input class="form-input regular" id="edit-english" type="text" autocomplete="off">
+      </div>
+    </div>
+    <div class="form-row">
+      <label class="form-label" for="edit-example">Example sentence</label>
+      <textarea class="form-input textarea" id="edit-example"></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" onclick="saveEditModal()">Save changes</button>
+      <button class="btn" onclick="closeEditModal()">Cancel</button>
+    </div>
+    <input type="hidden" id="edit-modal-id">
+  </div>
+</div>
+
+<!-- Mobile nav -->
+<nav class="mobile-nav">
+  <div class="mobile-nav-inner">
+    <button class="mobile-nav-btn active" onclick="showPage('dashboard')"><span>◈</span>Home</button>
+    <button class="mobile-nav-btn" onclick="showPage('review')"><span>⟳</span>Review</button>
+    <button class="mobile-nav-btn" onclick="showPage('library')"><span>≡</span>Library</button>
+  </div>
+</nav>
+<button class="fab" onclick="showPage('add')" aria-label="Add card">+</button>
+
+<script>
+// ── Storage keys ─────────────────────────────────────────────────────────────
+const CARDS_KEY  = 'karten_v1';
+const DECKS_KEY  = 'karten_decks_v1';
+const ACTIVE_KEY = 'karten_active_deck_v1';
+
+function loadCards()       { try { return JSON.parse(localStorage.getItem(CARDS_KEY))  || []; } catch { return []; } }
+function saveCards(c)      { localStorage.setItem(CARDS_KEY, JSON.stringify(c)); }
+function loadDecks()       { try { return JSON.parse(localStorage.getItem(DECKS_KEY))  || []; } catch { return []; } }
+function saveDecks(d)      { localStorage.setItem(DECKS_KEY, JSON.stringify(d)); }
+function getActiveDeck()   { return localStorage.getItem(ACTIVE_KEY) || ''; }
+function setActiveDeck(d)  { localStorage.setItem(ACTIVE_KEY, d); }
+
+function uuid()    { return 'c' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function masteryLevel(c) { return c.interval >= 21 ? 'mastered' : c.interval >= 1 ? 'learning' : 'new'; }
+
+// SM-2
+function applyRating(card, rating) {
+  let { easeFactor=2.5, interval=0, repetitions=0 } = card;
+  const q = rating==='got-it' ? 5 : rating==='almost' ? 3 : 1;
+  if (q < 3) { repetitions=0; interval=1; }
+  else {
+    interval = repetitions===0 ? 1 : repetitions===1 ? 6 : Math.round(interval*easeFactor);
+    repetitions++;
+  }
+  easeFactor = Math.max(1.3, easeFactor + 0.1 - (5-q)*(0.08+(5-q)*0.02));
+  const due = new Date(); due.setDate(due.getDate()+interval);
+  return { ...card, easeFactor, interval, repetitions, dueDate: due.toISOString().slice(0,10) };
+}
+
+// ── Seed ─────────────────────────────────────────────────────────────────────
+function seedIfEmpty() {
+  if (loadDecks().length > 0) return;
+  saveDecks(['animals','travel','everyday','adjectives']);
+  const t = todayStr();
+  saveCards([
+    { id:uuid(),german:'der Hund', english:'the dog',      example:'Mein Hund heißt Max.',              deck:'animals',    interval:0, repetitions:0,easeFactor:2.5,dueDate:t },
+    { id:uuid(),german:'die Katze',english:'the cat',      example:'Die Katze schläft auf dem Sofa.',   deck:'animals',    interval:0, repetitions:0,easeFactor:2.5,dueDate:t },
+    { id:uuid(),german:'das Buch', english:'the book',     example:'Ich lese ein interessantes Buch.',  deck:'everyday',   interval:0, repetitions:0,easeFactor:2.5,dueDate:t },
+    { id:uuid(),german:'die Stadt',english:'the city',     example:'Berlin ist eine große Stadt.',      deck:'travel',     interval:0, repetitions:0,easeFactor:2.5,dueDate:t },
+    { id:uuid(),german:'essen',    english:'to eat',       example:'Ich esse gerne Brot.',              deck:'everyday',   interval:0, repetitions:0,easeFactor:2.5,dueDate:t },
+    { id:uuid(),german:'schön',    english:'beautiful',    example:'Das Wetter ist heute sehr schön.', deck:'adjectives', interval:6, repetitions:2,easeFactor:2.5,dueDate:t },
+    { id:uuid(),german:'der Zug',  english:'the train',    example:'Der Zug fährt nach München.',       deck:'travel',     interval:1, repetitions:1,easeFactor:2.5,dueDate:t },
+    { id:uuid(),german:'trinken',  english:'to drink',     example:'Ich trinke gern Kaffee.',           deck:'everyday',   interval:21,repetitions:5,easeFactor:2.8,dueDate:'2099-01-01'},
+  ]);
+}
+
+// ── Deck picker ───────────────────────────────────────────────────────────────
+let deckPickerForced    = false;
+let pendingDeckSelection = '';
+
+function openDeckPicker(forced) {
+  deckPickerForced     = forced || false;
+  pendingDeckSelection = getActiveDeck();
+  document.getElementById('deck-picker-title').textContent = forced ? 'Choose a deck.' : 'Switch deck.';
+  document.getElementById('deck-picker-hint').textContent  = forced
+    ? 'Select an existing deck or create one. All new cards go into the active deck.'
+    : 'Switch your active deck. New cards will be added to the deck you select.';
+  const actionsEl = document.getElementById('deck-picker-actions');
+  actionsEl.style.display = forced ? 'none' : 'flex';
+  renderDeckList();
+  document.getElementById('deck-picker').classList.add('open');
+}
+
+function renderDeckList() {
+  const decks   = loadDecks();
+  const cards   = loadCards();
+  const active  = pendingDeckSelection || getActiveDeck();
+  const listEl  = document.getElementById('deck-list');
+  if (decks.length === 0) { listEl.innerHTML = '<div style="font-size:13px;color:var(--text-faint);padding:1rem 0;">No decks yet — create one below.</div>'; return; }
+  listEl.innerHTML = decks.map(d => {
+    const count    = cards.filter(c => c.deck === d).length;
+    const dueCount = cards.filter(c => c.deck === d && c.dueDate <= todayStr()).length;
+    const sel      = d === active ? 'selected' : '';
+    return `<div class="deck-list-item ${sel}" onclick="selectDeckInPicker('${d.replace(/'/g,"\\'")}')">
+      <div>
+        <div class="deck-item-name">${d}</div>
+        <div class="deck-item-count">${count} card${count!==1?'s':''} · ${dueCount} due</div>
+      </div>
+      <button class="deck-item-del" onclick="event.stopPropagation();deleteDeckFromPicker('${d.replace(/'/g,"\\'")}')">×</button>
+    </div>`;
+  }).join('');
+}
+
+function selectDeckInPicker(name) {
+  pendingDeckSelection = name;
+  renderDeckList();
+  if (!deckPickerForced) { confirmDeckSelection(); }
+}
+
+function confirmDeckSelection() {
+  if (!pendingDeckSelection) {
+    const first = loadDecks()[0];
+    if (!first) return;
+    pendingDeckSelection = first;
+  }
+  setActiveDeck(pendingDeckSelection);
+  document.getElementById('deck-picker').classList.remove('open');
+  updateDeckLabels();
+  renderDashboard();
+  updateSidebar();
+  const cur = document.querySelector('.page.active');
+  if (cur && cur.id === 'page-library') renderLibrary();
+}
+
+function createDeck() {
+  const name = document.getElementById('deck-name-input').value.trim();
+  if (!name) return;
+  const decks = loadDecks();
+  if (decks.includes(name)) { selectDeckInPicker(name); document.getElementById('deck-name-input').value=''; return; }
+  decks.push(name);
+  saveDecks(decks);
+  pendingDeckSelection = name;
+  document.getElementById('deck-name-input').value = '';
+  renderDeckList();
+  confirmDeckSelection();
+}
+
+function deleteDeckFromPicker(name) {
+  if (!confirm(`Delete deck "${name}" and all its cards?`)) return;
+  const cards = loadCards().filter(c => c.deck !== name);
+  saveCards(cards);
+  const decks = loadDecks().filter(d => d !== name);
+  saveDecks(decks);
+  if (getActiveDeck() === name) {
+    setActiveDeck(decks[0] || '');
+    pendingDeckSelection = decks[0] || '';
+  }
+  renderDeckList();
+  updateDeckLabels();
+  updateSidebar();
+}
+
+function updateDeckLabels() {
+  const d = getActiveDeck() || '—';
+  document.getElementById('sidebar-deck-name').textContent = d;
+  document.getElementById('add-deck-name').textContent     = d;
+  document.getElementById('library-title').textContent     = d;
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.mobile-nav-btn').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  const navMap = { dashboard:0, review:1, library:2 };
+  const idx = navMap[name];
+  if (idx !== undefined) {
+    document.querySelectorAll('.nav-item')[idx]?.classList.add('active');
+    document.querySelectorAll('.mobile-nav-btn')[idx]?.classList.add('active');
+  }
+  if (name==='dashboard') renderDashboard();
+  if (name==='review')    initReview();
+  if (name==='library')   renderLibrary();
+  if (name==='add' && !document.getElementById('edit-card-id').value) clearForm();
+  updateSidebar();
+}
+
+// ── Sidebar stats ─────────────────────────────────────────────────────────────
+function updateSidebar() {
+  const deck   = getActiveDeck();
+  const cards  = loadCards().filter(c => c.deck === deck);
+  const due    = cards.filter(c => c.dueDate <= todayStr()).length;
+  const master = cards.filter(c => masteryLevel(c)==='mastered').length;
+  document.getElementById('sidebar-stats').innerHTML = `
+    <div class="stat-label">Due in ${deck||'deck'}</div>
+    <div class="stat-val">${due}</div>
+    <div class="stat-sub">${cards.length} total · ${master} mastered</div>`;
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+function reviewDeck(deckName) {
+  setActiveDeck(deckName);
+  updateDeckLabels();
+  showPage('review');
+}
+
+function renderDashboard() {
+  const allCards = loadCards();
+  const decks    = loadDecks();
+  const today    = todayStr();
+  const activeDeck = getActiveDeck();
+
+  const hr = new Date().getHours();
+  document.getElementById('dash-greeting').textContent = hr<12?'Good morning.':hr<18?'Good afternoon.':'Good evening.';
+
+  const decksGrid = document.getElementById('decks-grid');
+  if (decks.length === 0) {
+    decksGrid.innerHTML = `<div class="deck-card"><div class="deck-card-name" style="font-style:normal;font-size:14px;color:var(--text-faint);">No decks yet.</div></div>`;
+  } else {
+    decksGrid.innerHTML = decks.map(d => {
+      const dc       = allCards.filter(c => c.deck === d);
+      const dueCount = dc.filter(c => c.dueDate <= today).length;
+      const mastered = dc.filter(c => masteryLevel(c)==='mastered').length;
+      const isActive = d === activeDeck;
+      return `<div class="deck-card" style="${isActive?'background:var(--bg);':''}">
+        <div class="deck-card-name">${d}</div>
+        <div class="deck-card-meta">${dc.length} cards · ${dueCount} due · ${mastered} mastered</div>
+        <div class="deck-card-actions">
+          <button class="btn btn-xs btn-primary" onclick="reviewDeck('${d.replace(/'/g,"\\'")}')">Review →</button>
+          <button class="btn btn-xs" onclick="switchAndView('${d.replace(/'/g,"\\'")}')">View cards</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  const due = allCards.filter(c => c.deck === activeDeck && c.dueDate <= today);
+  document.getElementById('dash-deck-name').textContent = activeDeck || '—';
+  const listEl = document.getElementById('dash-due-list');
+  if (due.length === 0) {
+    listEl.innerHTML = `<div class="empty-state"><div class="empty-state-title">Nothing due in this deck.</div><div class="empty-state-body">All caught up — or add new cards.</div></div>`;
+    return;
+  }
+  listEl.innerHTML = due.slice(0,8).map(c => `
+    <div class="due-item">
+      <div><div class="due-word">${c.german}</div><div class="due-translation">${c.english}</div></div>
+      <span class="due-deck">${c.deck||'—'}</span>
+    </div>`).join('') + (due.length>8?`<div style="font-size:12px;color:var(--text-faint);padding:.75rem 0;">+${due.length-8} more</div>`:'');
+}
+
+function switchAndView(deck) {
+  setActiveDeck(deck);
+  updateDeckLabels();
+  showPage('library');
+}
+
+// ── Review ────────────────────────────────────────────────────────────────────
+let reviewQueue = [], reviewIndex = 0, reviewStats = {gotIt:0,almost:0,missed:0}, cardFlipped = false;
+
+function initReview() {
+  const deck  = getActiveDeck();
+  const today = todayStr();
+  reviewQueue = loadCards().filter(c => c.deck === deck && c.dueDate <= today).sort(() => Math.random()-0.5);
+  reviewIndex = 0;
+  reviewStats = { gotIt:0, almost:0, missed:0 };
+  cardFlipped = false;
+  document.getElementById('review-eyebrow').textContent = `Reviewing — ${deck}`;
+  document.getElementById('review-active').style.display = 'block';
+  document.getElementById('review-done').style.display   = 'none';
+  if (reviewQueue.length === 0) { showReviewDone(); return; }
+  showReviewCard();
+}
+
+function showReviewCard() {
+  if (reviewIndex >= reviewQueue.length) { showReviewDone(); return; }
+  const card = reviewQueue[reviewIndex];
+
+  const fc = document.getElementById('flashcard');
+  fc.classList.remove('flipped');
+  cardFlipped = false;
+
+  requestAnimationFrame(() => {
+    document.getElementById('card-word-de').textContent           = card.german;
+    document.getElementById('card-translation').textContent       = card.english;
+    document.getElementById('card-example').textContent           = card.example || '';
+    document.getElementById('card-deck-label-front').textContent  = card.deck || '—';
+    document.getElementById('card-deck-label-back').textContent   = card.deck || '—';
+    document.getElementById('rating-row').style.display           = 'none';
+    document.getElementById('card-hint').style.display            = 'block';
+    const pct = Math.round((reviewIndex / reviewQueue.length) * 100);
+    document.getElementById('review-progress-bar').style.width   = pct + '%';
+    document.getElementById('review-counter').textContent        = `${reviewIndex+1} of ${reviewQueue.length}`;
+  });
+}
+
+function flipCard() {
+  if (cardFlipped) return;
+  cardFlipped = true;
+  document.getElementById('flashcard').classList.add('flipped');
+  document.getElementById('rating-row').style.display = 'flex';
+  document.getElementById('card-hint').style.display  = 'none';
+}
+
+function rateCard(rating) {
+  const cards = loadCards();
+  const card  = reviewQueue[reviewIndex];
+  const updated = applyRating(card, rating);
+  const idx = cards.findIndex(c => c.id === card.id);
+  if (idx !== -1) { cards[idx] = updated; saveCards(cards); }
+  if (rating==='got-it') reviewStats.gotIt++;
+  else if (rating==='almost') reviewStats.almost++;
+  else reviewStats.missed++;
+  reviewIndex++;
+  showReviewCard();
+}
+
+function speakWord() {
+  const word = document.getElementById('card-word-de').textContent;
+  if (!word || word==='—') return;
+  if ('speechSynthesis' in window) {
+    const u = new SpeechSynthesisUtterance(word); u.lang='de-DE'; u.rate=0.9;
+    window.speechSynthesis.speak(u);
+  }
+}
+
+function showReviewDone() {
+  document.getElementById('review-active').style.display = 'none';
+  document.getElementById('review-done').style.display   = 'block';
+  const total = reviewStats.gotIt + reviewStats.almost + reviewStats.missed;
+  document.getElementById('review-done-body').textContent =
+    total===0 ? 'No cards were due in this deck today. Add new cards or come back tomorrow.'
+              : `You reviewed ${total} card${total!==1?'s':''} from "${getActiveDeck()}".`;
+  document.getElementById('review-results-grid').innerHTML = `
+    <div class="review-result-cell"><div class="review-result-val" style="color:var(--green)">${reviewStats.gotIt}</div><div class="review-result-label">Got it</div></div>
+    <div class="review-result-cell"><div class="review-result-val" style="color:var(--amber)">${reviewStats.almost}</div><div class="review-result-label">Almost</div></div>
+    <div class="review-result-cell"><div class="review-result-val" style="color:var(--red)">${reviewStats.missed}</div><div class="review-result-label">Missed</div></div>`;
+}
+
+// ── Add Card ──────────────────────────────────────────────────────────────────
+let suggestionTimeout = null;
+let lastSuggestionWord = '';
+
+function handleEnglishFocus() {
+  const german  = document.getElementById('input-german').value.trim();
+  const english = document.getElementById('input-english').value.trim();
+  if (!german || english) return;
+  if (german === lastSuggestionWord) return;
+  requestTranslationSuggestion(german);
+}
+
+function requestTranslationSuggestion(german) {
+  clearTimeout(suggestionTimeout);
+  lastSuggestionWord = german;
+  hideSuggestion();
+  document.getElementById('suggestion-loading').style.display = 'block';
+  document.getElementById('translation-suggestion').classList.add('visible');
+
+  fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 60,
+      system: 'You are a German-English translation assistant. When given a German word or phrase, reply with ONLY the most natural English translation — a short phrase or word, no punctuation at the end, no explanation, no alternatives, no quotes. Examples: "der Hund" → "the dog", "essen" → "to eat", "schön" → "beautiful".',
+      messages: [{ role: 'user', content: german }]
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    const text = (data.content||[]).map(b => b.type==='text'?b.text:'').join('').trim();
+    document.getElementById('suggestion-loading').style.display = 'none';
+    if (text && text.length < 80) {
+      document.getElementById('suggestion-text').textContent = text;
+      document.getElementById('suggestion-chip').style.display = 'inline-flex';
+    } else {
+      hideSuggestion();
+    }
+  })
+  .catch(() => { hideSuggestion(); });
+}
+
+function hideSuggestion() {
+  document.getElementById('suggestion-loading').style.display = 'none';
+  document.getElementById('suggestion-chip').style.display    = 'none';
+  document.getElementById('translation-suggestion').classList.remove('visible');
+}
+
+function acceptSuggestion() {
+  const text = document.getElementById('suggestion-text').textContent;
+  if (text) { document.getElementById('input-english').value = text; }
+  hideSuggestion();
+  document.getElementById('input-english').focus();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('input-german').addEventListener('input', () => {
+    hideSuggestion(); lastSuggestionWord = '';
+  });
+});
+
+function saveCard() {
+  const german  = document.getElementById('input-german').value.trim();
+  const english = document.getElementById('input-english').value.trim();
+  const example = document.getElementById('input-example').value.trim();
+  const deck    = getActiveDeck() || 'general';
+  const editId  = document.getElementById('edit-card-id').value;
+  if (!german || !english) {
+    document.getElementById('input-german').style.borderColor = 'var(--red)';
+    setTimeout(() => document.getElementById('input-german').style.borderColor='',1500);
+    return;
+  }
+  const cards = loadCards();
+  if (editId) {
+    const idx = cards.findIndex(c => c.id===editId);
+    if (idx!==-1) { cards[idx] = {...cards[idx],german,english,example,deck}; saveCards(cards); }
+    document.getElementById('edit-card-id').value = '';
+    document.getElementById('add-form-title').textContent = 'New card';
+  } else {
+    cards.push({id:uuid(),german,english,example,deck,interval:0,repetitions:0,easeFactor:2.5,dueDate:todayStr()});
+    saveCards(cards);
+  }
+  clearForm();
+  updateSidebar();
+  const s = document.getElementById('form-success');
+  s.classList.add('visible');
+  setTimeout(() => s.classList.remove('visible'), 2500);
+}
+
+function clearForm() {
+  ['input-german','input-english','input-example'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('edit-card-id').value='';
+  document.getElementById('add-form-title').textContent='New card';
+  hideSuggestion(); lastSuggestionWord='';
+}
+
+// ── Library ───────────────────────────────────────────────────────────────────
+function renderLibrary() {
+  const deck    = getActiveDeck();
+  const cards   = loadCards().filter(c => c.deck===deck);
+  const query   = (document.getElementById('search-input').value||'').toLowerCase();
+  const mFilter = document.getElementById('mastery-filter').value;
+  let filtered  = cards;
+  if (query)   filtered = filtered.filter(c => c.german.toLowerCase().includes(query)||c.english.toLowerCase().includes(query));
+  if (mFilter) filtered = filtered.filter(c => masteryLevel(c)===mFilter);
+
+  const wrap = document.getElementById('library-table-wrap');
+  if (filtered.length===0) {
+    wrap.innerHTML=`<div class="empty-state"><div class="empty-state-title">${cards.length===0?'No cards in this deck yet.':'No cards found.'}</div><div class="empty-state-body">${cards.length===0?'Tap + to add your first card.':'Try a different search.'}</div></div>`;
+    return;
+  }
+  wrap.innerHTML=`
+    <table class="card-table">
+      <thead><tr><th>German</th><th>English</th><th>Mastery</th><th></th></tr></thead>
+      <tbody>${filtered.map(c=>{
+        const ml=masteryLevel(c);
+        const dc=ml==='mastered'?'m-mastered':ml==='learning'?'m-learning':'m-new';
+        return `<tr>
+          <td><span class="tbl-german">${c.german}</span>
+            <button class="audio-btn" onclick="speakText('${c.german.replace(/'/g,"\\'")}','de-DE')" title="Pronounce">🔊</button></td>
+          <td><span class="tbl-english">${c.english}</span></td>
+          <td><span class="mastery-dot ${dc}"></span><span class="mastery-label">${ml}</span></td>
+          <td><div class="tbl-actions">
+            <button class="tbl-btn" onclick="openEditModal('${c.id}')">Edit</button>
+            <button class="tbl-btn delete" onclick="deleteCard('${c.id}')">Delete</button>
+          </div></td></tr>`;
+      }).join('')}</tbody>
+    </table>
+    <div style="font-size:11px;color:var(--text-faint);margin-top:1rem;letter-spacing:.04em;">${filtered.length} card${filtered.length!==1?'s':''}</div>`;
+}
+
+function speakText(text,lang) {
+  if ('speechSynthesis' in window) {
+    const u=new SpeechSynthesisUtterance(text); u.lang=lang; u.rate=0.9;
+    window.speechSynthesis.speak(u);
+  }
+}
+
+function deleteCard(id) {
+  if (!confirm('Delete this card?')) return;
+  saveCards(loadCards().filter(c=>c.id!==id));
+  renderLibrary(); updateSidebar();
+}
+
+function openEditModal(id) {
+  const card=loadCards().find(c=>c.id===id); if (!card) return;
+  document.getElementById('edit-modal-id').value=id;
+  document.getElementById('edit-german').value=card.german;
+  document.getElementById('edit-english').value=card.english;
+  document.getElementById('edit-example').value=card.example||'';
+  document.getElementById('edit-modal').classList.add('open');
+}
+function closeEditModal() { document.getElementById('edit-modal').classList.remove('open'); }
+function saveEditModal() {
+  const id=document.getElementById('edit-modal-id').value;
+  const cards=loadCards(); const idx=cards.findIndex(c=>c.id===id); if(idx===-1)return;
+  cards[idx]={...cards[idx],german:document.getElementById('edit-german').value.trim(),english:document.getElementById('edit-english').value.trim(),example:document.getElementById('edit-example').value.trim()};
+  saveCards(cards); closeEditModal(); renderLibrary();
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+seedIfEmpty();
+const hasDeck = !!getActiveDeck();
+if (!hasDeck) {
+  openDeckPicker(true);
+} else {
+  updateDeckLabels();
+  renderDashboard();
+  updateSidebar();
+}
+</script>
+</body>
+</html>
